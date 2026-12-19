@@ -1,0 +1,20 @@
+name: Verify return desk
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test reconciliation
+        run: node --test test.mjs
+      - name: Open the desk from a clean checkout
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 > "$RUNNER_TEMP/okaeri-http.log" 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/ > /dev/null
+          google-chrome --headless --no-sandbox --disable-gpu --lang=en-US --dump-dom --virtual-time-budget=4000 http://127.0.0.1:8080/ > "$RUNNER_TEMP/okaeri-render.html"
+          grep -q 'Record transfer' "$RUNNER_TEMP/okaeri-render.html"
+          grep -q 'Erasers × 1' "$RUNNER_TEMP/okaeri-render.html"
